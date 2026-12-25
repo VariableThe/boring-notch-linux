@@ -1,0 +1,74 @@
+* {font: 13px "Geist";color:#fafafa;box-shadow:none;border:none;outline:none;}
+window, viewport, scrolledwindow, stack {background:transparent;}
+.panel {padding:9px 38px 20px;}
+button {background:#202024;border-radius:18px;padding:0 12px;min-height:30px;min-width:16px;transition:background 130ms ease;}
+button label {font-weight:500;}
+button:hover,button:checked {background:#353539;}
+button.primary {background:#eeeef2;}
+button.primary label {color:#141419;}
+.glyph {min-width:32px;min-height:30px;padding:0;background:transparent;border-radius:14px;}
+.glyph label {font:17px "JetBrainsMono Nerd Font";color:#9d9da4;}
+.glyph.active {background:#343436;}
+.glyph.active label,.glyph:hover label {color:white;}
+.glyph:hover {background:rgba(255,255,255,0.1);}
+.cluster {background:#161618;border-radius:18px;padding:2px;margin-right:5px;}
+.cluster .glyph {min-width:39px;min-height:27px;}
+.occupied {background:#34293d;}
+.glyph.transport {min-width:39px;min-height:38px;border-radius:21px;}
+.transport label {font-size:21px;color:white;}
+.play label {font-size:26px;}
+.mode label {font-size:17px;color:#95959e;}
+.title {font-size:17px;font-weight:700;}
+.artist {font-size:14px;font-weight:500;color:#d49cb5;}
+.soft,.tiny {color:#99999f;font-size:12px;}
+.tiny {font-size:11px;font-weight:500;}
+.week {border-left:1px solid #242427;padding:0 0 0 15px;}
+.day {background:transparent;border-radius:13px;min-width:26px;min-height:42px;padding:0 1px;}
+.day label {font-size:13px;}
+.day.today label {color:#ff6961;}
+.day.chosen {background:#f44b55;}
+.day.chosen label {color:white;}
+.brief {background:transparent;min-height:34px;padding:1px 4px;border-radius:6px;}
+.brief:hover {background:#1b1b1f;}
+.briefTitle {font-size:13px;font-weight:600;}
+.red {background:#ff655c;border-radius:3px;}
+.blue {background:#64abff;border-radius:3px;}
+.digits {font:600 44px "Geist";}
+progressbar trough,progressbar progress {background:#313134;border-radius:5px;min-height:4px;}
+progressbar progress {background:#dddde2;}
+button.launch,button.launch:disabled {background:#79edcf;}
+button.launch label {color:#0b2544;}
+.section {color:#f39790;font-weight:bold;}
+.setting {background:#151517;padding:6px 13px;border-radius:12px;min-height:28px;}
+switch {background:#414146;border-radius:15px;min-width:36px;min-height:20px;padding:2px;}
+switch:checked {background:#37bd72;}
+switch slider {background:white;border-radius:14px;min-width:17px;min-height:17px;}
+scrollbar slider {background:#424247;border-radius:5px;min-width:3px;}
+.launchpad {background:linear-gradient(145deg,#111a2d,#151322);border-radius:19px;padding:4px 0;}
+.launchpad:hover, .launchpad:drop(active) {background:#22304d;}
+.launchpad .title {font-size:14px;color:#d3e6ff;}
+.dropzone {border:2px dashed #333338;border-radius:18px;padding:6px;}
+.dropicon {font:28px "JetBrainsMono Nerd Font";color:#9e9eaa;}
+.tile {background:#17171b;padding:4px 5px;border-radius:12px;}
+.tile image {color:#8cbefa;}
+.tile .glyph {min-width:28px;min-height:25px;}
+.tile .glyph label {font-size:14px;}
+.tile .sky label {color:#83baff;}
+.filename {font-size:12px;}
+.control {background:#141416; border-radius:13px;padding:6px 10px;}
+.control .glyph {min-height:28px;}
+.devicon {font:17px "JetBrainsMono Nerd Font";color:#95c8ff;}
+.mirror {background:linear-gradient(145deg,#161e29,#121317);padding:3px;border-radius:18px;}
+.mirror:hover {background:#25303e;}
+.slot {min-height:62px;border-radius:13px;} .liked label {color:#ff616f;}
+.task {min-height:24px; background:#101012; padding:0 6px;border-radius:6px;}
+.task:hover {background:#252529;}
+.late {color:#ff847b;font-size:11px;}
+.calhead {color:#82bdff;}
+.empty {background:#111114;border-radius:16px;padding:17px;margin-top:4px;}
+.start {background:#ff993d;border-radius:20px;}
+.start label {color:#291405;font-weight:700;}
+.preset {background:#482b18;}
+.preset label {color:#ffac65;}
+.setting {padding:6px 9px;}
+.setting label {font-size:12px;}
