@@ -61,6 +61,14 @@ Use `--check-todoist` to test a helper without launching GTK; it prints only the
 
 **Reduce motion** stops the waveform animation and makes the panel open and close without transitions. **Return to Home** resets to Media after dismissal.
 
+## Split workspaces around the notch
+
+Hyprland 0.57 or newer can optionally show numbered desktops on both sides of the center instead of underneath the compact panel. The strip updates from Hyprland IPC, marks each monitor’s own active desktop, and supports click and scroll. If the set is wider than the monitor, it shows a moving range around the active workspace; scroll can still reach the rest. It does not manage special or named workspaces.
+
+Set `NOTCH_SPLIT_WORKSPACES=1` when starting the app. If your bar already includes a centered workspace module, remove only that module from your bar configuration to avoid duplicates. The app does not touch your bar config. It reserves no screen space, and the expanded panel starts below the workspace strip.
+
+Set `NOTCH_WORKSPACE_IDS` to a comma-separated list if you want empty numbered slots to stay visible (for example, `1,2,3,4,5`). Otherwise it uses the currently existing workspaces. If your top bar is more than 32 logical pixels high, set `NOTCH_BAR_HEIGHT` in logical pixels to leave enough room above the expanded panel.
+
 ## Data and limitations
 
 Reminders, favorites, choices and any saved shelf entries are plain local JSON under the app's XDG data directory. Calendar and Todoist data are kept in memory. The shelf stores references, not duplicates of the original files. It can ask your file manager or browser to open an item; choosing Blip launches its own recipient picker, not an automatic transfer.
