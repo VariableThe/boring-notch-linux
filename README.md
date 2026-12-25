@@ -1,6 +1,6 @@
 # Boring Notch for Wayland
 
-A small Rust/GTK 3 overlay for Linux. Hover at the top center of either display to open it. When nothing is playing, it stays hidden; during playback, a tiny cover and waveform are visible even without hover. Pausing hides the compact view. The bars are decorative and never record or sample audio.
+A small Rust/GTK 3 overlay for Linux. Hover at the top center of either display to open it. When nothing is playing, it stays hidden; during playback, a tiny cover and waveform are visible on opposite sides of your native workspace buttons even without hover. Pausing hides the compact view. The bars are decorative and never record or sample audio.
 
 This is an independent Linux app inspired by [Boring Notch for macOS](https://github.com/TheBoredTeam/boring.notch), not a port of its Swift code. See [NOTICE](NOTICE) for attribution.
 
@@ -61,13 +61,11 @@ Use `--check-todoist` to test a helper without launching GTK; it prints only the
 
 **Reduce motion** stops the waveform animation and makes the panel open and close without transitions. **Return to Home** resets to Media after dismissal.
 
-## Split workspaces around the notch
+## Playback around your native workspaces
 
-Hyprland 0.57 or newer can optionally show numbered desktops on both sides of the center instead of underneath the compact panel. The strip updates from Hyprland IPC, marks each monitor’s own active desktop, and supports click and scroll. If the set is wider than the monitor, it shows a moving range around the active workspace; scroll can still reach the rest. It does not manage special or named workspaces.
+Keep Waybar's centered workspace module enabled. The overlay does not replace or handle workspace buttons; their click, scroll and shortcut behavior belongs to the bar and compositor. Artwork sits left, waveform right, and neither receives input. Hover the very top edge or just under the bar to open the full panel below it.
 
-Set `NOTCH_SPLIT_WORKSPACES=1` when starting the app. If your bar already includes a centered workspace module, remove only that module from your bar configuration to avoid duplicates. The app does not touch your bar config. It reserves no screen space, and the expanded panel starts below the workspace strip.
-
-Set `NOTCH_WORKSPACE_IDS` to a comma-separated list if you want empty numbered slots to stay visible (for example, `1,2,3,4,5`). Otherwise it uses the currently existing workspaces. If your top bar is more than 32 logical pixels high, set `NOTCH_BAR_HEIGHT` in logical pixels to leave enough room above the expanded panel.
+The gap grows with the Hyprland workspace count; the media ends hide if there isn't room. Configure `NOTCH_WORKSPACE_IDS` with the empty persistent slots your bar shows (comma-separated). The defaults allow 28 px per slot and 68 px total padding; customize with `NOTCH_WORKSPACE_CELL`, `NOTCH_WORKSPACE_PADDING` or `NOTCH_WORKSPACE_MIN_GAP` for wider center content. Set `NOTCH_BAR_HEIGHT` to the bar's height in logical pixels (default 30). Outside Hyprland, set `NOTCH_WORKSPACE_FALLBACK_COUNT` to a safe slot count to enable the passive split media view.
 
 ## Data and limitations
 
