@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+app="${NOTCH_BIN:-"$dir/target/release/boring-notch"}"
+
+case "${1:-start}" in
+    --help | -h)
+        printf 'Usage: %s [start] [FILE ...]\nBuild the app with cargo build --release --locked.\n' "$0"
+        exit 0
+        ;;
+    start) if (( $# )); then shift; fi ;;
+esac
+if [[ ! -x "$app" ]]; then
+    printf 'Build first: cargo build --release --locked\n' >&2
+    exit 1
+fi
+# Foreground by design; does not create a service, set startup files, or change desktop settings.
+exec "$app" "$@"

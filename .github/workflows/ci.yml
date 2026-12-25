@@ -1,0 +1,32 @@
+name: Linux CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+      - name: Install native dependencies
+        run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libgtk-layer-shell-dev pkg-config
+      - name: Select Rust with Clippy and rustfmt
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --component rustfmt
+          rustup override set stable
+      - name: Check formatting and static analysis
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          for script in notch examples/*.sh; do bash -n "$script"; done
+      - name: Run tests and check the launcher
+        run: |
+          cargo test --locked
+          cargo build --release --locked
+          ./notch --version
+          NOTCH_TODOIST_HELPER="$PWD/examples/todoist.sh" ./notch --check-todoist
+          if env -u NOTCH_TODOIST_HELPER ./notch --check-todoist; then exit 1; fi

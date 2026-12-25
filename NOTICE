@@ -1,0 +1,10 @@
+Boring Notch for Wayland is an independent Linux implementation inspired by
+TheBoredTeam's Boring Notch for macOS:
+https://github.com/TheBoredTeam/boring.notch
+The macOS project was reviewed at b7611bbf32c627a3427408fc142486900d71a23f.
+
+This project is not affiliated with or endorsed by TheBoredTeam. It is written
+in Rust using GTK 3 and gtk-layer-shell, and does not ship the upstream
+application, source files, trademarks as assets, or artwork. The fallback
+cover and other graphics are drawn in code. Separately installed dependencies
+and fonts retain their own licenses.
