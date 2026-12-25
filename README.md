@@ -59,7 +59,7 @@ Use `--check-todoist` to test a helper without launching GTK; it prints only the
 | `NOTCH_SAVE_SHELF` | 0 | Set to 1 to opt into local shelf persistence |
 | `NOTCH_BIN` | Built release binary | Optional executable path used by `./notch` |
 
-**Reduce motion** stops the waveform animation and makes the panel open and close without transitions. **Return to Home** resets to Media after dismissal.
+**Reduce motion** stops the waveform animation and makes the panel open and close without transitions. **Return to Home** resets to Media after dismissal, except after a successful Shelf drop: the shelf stays open briefly and is the next view until you choose another tab.
 
 ## Playback around your native workspaces
 

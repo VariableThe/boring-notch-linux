@@ -399,7 +399,40 @@ fn reset_home(was_open: &mut bool, open: bool, opacity: f64, enabled: bool) -> b
     false
 }
 
-fn panel(monitor: &gdk::Monitor, s: Services, feed: Option<workspaces::Feed>) {
+#[derive(Default)]
+struct ShelfReturn {
+    pinned: bool,
+    until: Option<Instant>,
+}
+impl ShelfReturn {
+    fn accept(&mut self, changed: bool, now: Instant) -> bool {
+        if changed {
+            self.pinned = true;
+            self.until = Some(now + Duration::from_millis(1500));
+        }
+        changed
+    }
+    fn navigate(&mut self, is_shelf: bool) {
+        if !is_shelf {
+            *self = Self::default();
+        }
+    }
+    fn hold_open(&self, now: Instant) -> bool {
+        self.until.is_some_and(|until| now < until)
+    }
+}
+
+fn add_shelf_items(files: &mut Vec<String>, incoming: impl IntoIterator<Item = String>) -> bool {
+    let old_len = files.len();
+    for uri in incoming {
+        if !files.contains(&uri) {
+            files.insert(0, uri)
+        }
+    }
+    old_len != files.len()
+}
+
+fn panel(monitor: &gdk::Monitor, s: Services, feed: Option<workspaces::Feed>, open_on_shelf: bool) {
     let w = gtk::Window::new(gtk::WindowType::Toplevel);
     w.set_decorated(false);
     w.set_app_paintable(true);
@@ -431,6 +464,15 @@ fn panel(monitor: &gdk::Monitor, s: Services, feed: Option<workspaces::Feed>) {
     panel.set_margin_top(workspaces::bar_height());
     panel.set_size_request(pref("NOTCH_WIDTH", 688, 672, 950), 214);
     let stack = gtk::Stack::new();
+    let retain = Rc::new(RefCell::new(ShelfReturn {
+        pinned: open_on_shelf,
+        ..Default::default()
+    }));
+    let keep = retain.clone();
+    stack.connect_visible_child_name_notify(move |stack| {
+        keep.borrow_mut()
+            .navigate(stack.visible_child_name().as_deref() == Some("Shelf"));
+    });
     let (tabs, mut update_header) = header(&stack, s.clone());
     panel.add(&tabs);
     let (media, mut update_media) = player(s.clone());
@@ -547,26 +589,50 @@ fn panel(monitor: &gdk::Monitor, s: Services, feed: Option<workspaces::Feed>) {
     });
     w.drag_dest_set(gtk::DestDefaults::ALL, &targets(), gdk::DragAction::COPY);
     w.drag_dest_set_track_motion(true);
+    let drag_origin = Rc::new(RefCell::new(None));
     let h = hover.clone();
     let view = stack.clone();
+    let origin = drag_origin.clone();
     w.connect_drag_motion(move |_, _, _, _, _| {
         h.set(true);
-        view.set_visible_child_name("Shelf");
+        if view.visible_child_name().as_deref() != Some("Shelf") {
+            *origin.borrow_mut() = view.visible_child_name();
+            view.set_visible_child_name("Shelf");
+        }
         false
     });
     let h = hover.clone();
-    w.connect_drag_leave(move |_, _, _| h.set(false));
-    let store = s.files.clone();
-    w.connect_drag_data_received(move |_, _, _, _, data, id, _| {
-        let mut files = store.borrow_mut();
-        for uri in incoming(data, id) {
-            if !files.contains(&uri) {
-                files.insert(0, uri)
+    let origin = drag_origin.clone();
+    let view = stack.clone();
+    w.connect_drag_leave(move |_, _, _| {
+        h.set(false);
+        let (h, origin, view) = (h.clone(), origin.clone(), view.clone());
+        // GTK can notify drag-leave just before delivering the dropped data.
+        glib::timeout_add_local_once(Duration::from_millis(225), move || {
+            if !h.get() {
+                if let Some(tab) = origin.take() {
+                    if view.visible_child_name().as_deref() == Some("Shelf") {
+                        view.set_visible_child_name(&tab);
+                    }
+                }
             }
+        });
+    });
+    let store = s.files.clone();
+    let keep = retain.clone();
+    let view = stack.clone();
+    w.connect_drag_data_received(move |_, _, _, _, data, id, _| {
+        let changed = add_shelf_items(&mut store.borrow_mut(), incoming(data, id));
+        if keep.borrow_mut().accept(changed, Instant::now()) {
+            drag_origin.take();
+            view.set_visible_child_name("Shelf");
         }
     });
     w.show_all();
-    if let Ok(tab) = std::env::var("NOTCH_TAB") {
+    if open_on_shelf {
+        stack.set_visible_child_name("Shelf");
+        retain.borrow_mut().pinned = true;
+    } else if let Ok(tab) = std::env::var("NOTCH_TAB") {
         if stack.child_by_name(&tab).is_some() {
             stack.set_visible_child_name(&tab)
         }
@@ -593,8 +659,9 @@ fn panel(monitor: &gdk::Monitor, s: Services, feed: Option<workspaces::Feed>) {
             return glib::ControlFlow::Break;
         }
         let active = s.media.lock().unwrap().playing;
-        if previous != hover.get() {
-            previous = hover.get();
+        let target_open = hover.get() || retain.borrow().hold_open(Instant::now());
+        if previous != target_open {
+            previous = target_open;
             since = Instant::now()
         }
         let delay = if s.opts.borrow().iter().any(|x| x == "fast") {
@@ -645,7 +712,7 @@ fn panel(monitor: &gdk::Monitor, s: Services, feed: Option<workspaces::Feed>) {
             &mut was_open,
             open.get(),
             next,
-            s.opts.borrow().iter().any(|x| x == "home"),
+            s.opts.borrow().iter().any(|x| x == "home") && !retain.borrow().pinned,
         ) {
             stack.set_transition_duration(0);
             stack.set_visible_child_name("Media")
@@ -784,13 +851,11 @@ fn main() {
             glib::ControlFlow::Continue
         });
     }
-    for path in std::env::args_os().skip(1) {
-        if let Ok(path) = std::fs::canonicalize(path) {
-            s.files
-                .borrow_mut()
-                .push(gio::File::for_path(path).uri().to_string())
-        }
-    }
+    let launch_files = std::env::args_os()
+        .skip(1)
+        .filter_map(|path| std::fs::canonicalize(path).ok())
+        .map(|path| gio::File::for_path(path).uri().to_string());
+    let open_on_shelf = add_shelf_items(&mut s.files.borrow_mut(), launch_files);
     s.timer.borrow_mut().reset(1500);
     let _media_bus = s.poll();
     track_art(s.clone());
@@ -804,9 +869,14 @@ fn main() {
     let feed = workspaces::Feed::open();
     let display = gdk::Display::default().unwrap();
     for i in 0..display.n_monitors() {
-        panel(&display.monitor(i).unwrap(), s.clone(), feed.clone())
+        panel(
+            &display.monitor(i).unwrap(),
+            s.clone(),
+            feed.clone(),
+            open_on_shelf,
+        )
     }
-    display.connect_monitor_added(move |_, m| panel(m, s.clone(), feed.clone()));
+    display.connect_monitor_added(move |_, m| panel(m, s.clone(), feed.clone(), false));
     gtk::main();
 }
 
@@ -826,6 +896,32 @@ mod tests {
                 assert!(!reset_home(&mut was_open, false, 0., enabled));
             }
         }
+    }
+    #[test]
+    fn only_a_new_shelf_item_holds_and_pins_the_shelf() {
+        let now = Instant::now();
+        let mut shelf = ShelfReturn::default();
+        let mut files = vec!["file:///example/a.txt".into()];
+        assert!(!shelf.accept(add_shelf_items(&mut files, []), now));
+        assert!(!shelf.accept(
+            add_shelf_items(&mut files, ["file:///example/a.txt".into()]),
+            now
+        ));
+        assert!(!shelf.hold_open(now));
+        assert!(!shelf.pinned);
+        assert!(shelf.accept(
+            add_shelf_items(&mut files, ["file:///example/b.txt".into()]),
+            now
+        ));
+        assert_eq!(files.len(), 2);
+        assert!(shelf.hold_open(now + Duration::from_secs(1)));
+        assert!(!shelf.hold_open(now + Duration::from_secs(2)));
+        assert!(shelf.pinned);
+        shelf.navigate(true);
+        assert!(shelf.pinned);
+        shelf.navigate(false);
+        assert!(!shelf.pinned);
+        assert!(!shelf.hold_open(now));
     }
     #[test]
     fn prefers_playing() {
