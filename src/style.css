@@ -72,3 +72,7 @@ scrollbar slider {background:#424247;border-radius:5px;min-width:3px;}
 .preset label {color:#ffac65;}
 .setting {padding:6px 9px;}
 .setting label {font-size:12px;}
+.notch-workspaces button {padding:0 2px;min-width:26px;min-height:25px;background:#1d1d22;border-radius:8px;}
+.notch-workspaces button:hover {background:#37373d;}
+.notch-workspaces button.current {background:#f3edf2;}
+.notch-workspaces button.current label {color:#19161a;font-weight:700;}

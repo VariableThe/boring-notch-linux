@@ -1,5 +1,6 @@
 mod compact;
 mod shelf;
+mod workspaces;
 use shelf::*;
 mod devices;
 use devices::*;
@@ -373,11 +374,18 @@ fn timer_page(s: Services) -> (Row, impl Fn()) {
         }
     })
 }
-fn mask(w: &gtk::Window, open: bool, playing: bool) {
+fn mask(w: &gtk::Window, open: bool, playing: bool, strip: bool) {
     let width = w.allocated_width();
     let trigger = pref("NOTCH_TRIGGER", 180, 48, width.max(48));
     if let Some(window) = w.window() {
-        let region = compact::input_region(width, w.allocated_height(), trigger, open, playing);
+        let region = compact::input_region(
+            width,
+            w.allocated_height(),
+            trigger,
+            open,
+            playing,
+            if strip { workspaces::panel_offset() } else { 0 },
+        );
         window.input_shape_combine_region(&region, 0, 0)
     }
 }
@@ -392,7 +400,7 @@ fn reset_home(was_open: &mut bool, open: bool, opacity: f64, enabled: bool) -> b
     false
 }
 
-fn panel(monitor: &gdk::Monitor, s: Services) {
+fn panel(monitor: &gdk::Monitor, s: Services, feed: Option<workspaces::Feed>) {
     let w = gtk::Window::new(gtk::WindowType::Toplevel);
     w.set_decorated(false);
     w.set_app_paintable(true);
@@ -421,6 +429,10 @@ fn panel(monitor: &gdk::Monitor, s: Services) {
     let mut compact_view = compact::connect(&w, &s);
     let panel = Row::new(V, 9);
     class(&panel, "panel");
+    let has_strip = feed.is_some();
+    if has_strip {
+        panel.set_margin_top(workspaces::panel_offset());
+    }
     panel.set_size_request(pref("NOTCH_WIDTH", 688, 672, 950), 214);
     let stack = gtk::Stack::new();
     let (tabs, mut update_header) = header(&stack, s.clone());
@@ -475,7 +487,7 @@ fn panel(monitor: &gdk::Monitor, s: Services) {
     let state = open.clone();
     let playing = Rc::new(Cell::new(false));
     let active = playing.clone();
-    w.connect_size_allocate(move |win, _| mask(win, state.get(), active.get()));
+    w.connect_size_allocate(move |win, _| mask(win, state.get(), active.get(), has_strip));
     w.add_events(
         gdk::EventMask::ENTER_NOTIFY_MASK
             | gdk::EventMask::LEAVE_NOTIFY_MASK
@@ -565,7 +577,9 @@ fn panel(monitor: &gdk::Monitor, s: Services) {
             stack.set_visible_child_name(&tab)
         }
     }
-    mask(&w, false, false);
+    mask(&w, false, false, has_strip);
+    let mut strip = feed.map(|f| workspaces::Strip::new(monitor, f));
+    let mut last_workspace = Instant::now();
     let normal_delay = pref("NOTCH_DELAY", 125, 0, 1000) as u128;
     let gone = Rc::new(Cell::new(false));
     let removed = gone.clone();
@@ -582,12 +596,21 @@ fn panel(monitor: &gdk::Monitor, s: Services) {
             if open.get() {
                 s.count.fetch_sub(1, Ordering::Relaxed);
             }
+            if let Some(strip) = strip.as_ref() {
+                strip.close()
+            }
             w.close();
             return glib::ControlFlow::Break;
         }
+        if last_workspace.elapsed() >= Duration::from_millis(150) {
+            if let Some(strip) = strip.as_mut() {
+                strip.tick()
+            }
+            last_workspace = Instant::now();
+        }
         let active = s.media.lock().unwrap().playing;
         if playing.replace(active) != active && !open.get() {
-            mask(&w, false, active);
+            mask(&w, false, active, has_strip);
         }
         if previous != hover.get() {
             previous = hover.get();
@@ -606,7 +629,7 @@ fn panel(monitor: &gdk::Monitor, s: Services) {
                 cam.show()
             }
             open.set(previous);
-            mask(&w, previous, active);
+            mask(&w, previous, active, has_strip);
             if previous {
                 s.count.fetch_add(1, Ordering::Relaxed);
                 s.refresh_media();
@@ -797,11 +820,19 @@ fn main() {
         }
         glib::ControlFlow::Continue
     });
+    let feed = if pref("NOTCH_SPLIT_WORKSPACES", 0, 0, 1) == 1 {
+        workspaces::Feed::open().or_else(|| {
+            eprintln!("Split workspaces unavailable: Hyprland IPC is missing.");
+            None
+        })
+    } else {
+        None
+    };
     let display = gdk::Display::default().unwrap();
     for i in 0..display.n_monitors() {
-        panel(&display.monitor(i).unwrap(), s.clone())
+        panel(&display.monitor(i).unwrap(), s.clone(), feed.clone())
     }
-    display.connect_monitor_added(move |_, m| panel(m, s.clone()));
+    display.connect_monitor_added(move |_, m| panel(m, s.clone(), feed.clone()));
     gtk::main();
 }
 

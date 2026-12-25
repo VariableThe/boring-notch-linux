@@ -7,8 +7,22 @@ use gtk::gdk_pixbuf::Pixbuf;
 const WIDTH: i32 = 92;
 const HEIGHT: i32 = 32;
 
-pub fn input_region(width: i32, height: i32, trigger: i32, open: bool, playing: bool) -> Region {
+pub fn input_region(
+    width: i32,
+    height: i32,
+    trigger: i32,
+    open: bool,
+    playing: bool,
+    strip_height: i32,
+) -> Region {
     if open {
+        if strip_height > 0 {
+            let top = strip_height;
+            return Region::create_rectangles(&[
+                RectangleInt::new((width - trigger) / 2, 0, trigger, top),
+                RectangleInt::new(0, top, width, (height - top).max(0)),
+            ]);
+        }
         return Region::create_rectangle(&RectangleInt::new(0, 0, width, height));
     }
     let strip = RectangleInt::new((width - trigger) / 2, 0, trigger, 3);
@@ -116,9 +130,9 @@ mod tests {
         for width in [688, 800, 871] {
             let center = width / 2;
             let (idle, playing, open) = (
-                input_region(width, 214, 180, false, false),
-                input_region(width, 214, 180, false, true),
-                input_region(width, 214, 180, true, true),
+                input_region(width, 214, 180, false, false, 0),
+                input_region(width, 214, 180, false, true, 36),
+                input_region(width, 214, 180, true, true, 36),
             );
             assert!(idle.contains_point(center + 85, 1));
             assert!(!idle.contains_point(center, 3));
@@ -127,6 +141,9 @@ mod tests {
             assert!(!playing.contains_point(center + 50, 16));
             assert!(!playing.contains_point(center, 32));
             assert!(open.contains_point(1, 210));
+            assert!(open.contains_point(center, 35));
+            assert!(!open.contains_point(center - 110, 35));
+            assert!(open.contains_point(center - 110, 36));
         }
     }
     #[test]
