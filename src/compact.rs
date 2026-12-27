@@ -27,7 +27,7 @@ enum Mode {
 
 impl Mode {
     fn new(playing: bool, alpha: f64, reduced: bool) -> Self {
-        if !playing || alpha > 0. {
+        if !playing || alpha >= 1. {
             Self::Hidden
         } else if reduced {
             Self::Still
@@ -100,7 +100,26 @@ fn paint(
     let _ = c.restore();
 }
 
-type Frame = Option<(Mode, Placement)>;
+// Use the expanded panel's own reveal progress, not a separate timer.
+// Group the artwork and waveform so their overlapping pixels fade together.
+fn with_opacity(c: &Context, opacity: f64, draw: impl FnOnce()) {
+    if opacity <= 0. {
+        return;
+    }
+    if opacity >= 1. {
+        draw();
+        return;
+    }
+    let _ = c.save();
+    c.push_group();
+    draw();
+    if c.pop_group_to_source().is_ok() {
+        let _ = c.paint_with_alpha(opacity);
+    }
+    let _ = c.restore();
+}
+
+type Frame = Option<(Mode, Placement, f64)>;
 
 pub fn surface(
     monitor: &gdk::Monitor,
@@ -146,16 +165,18 @@ pub fn surface(
         c.set_operator(gtk::cairo::Operator::Clear);
         let _ = c.paint();
         let _ = c.restore();
-        if let Some((mode, pos)) = at_draw.get() {
-            paint(
-                c,
-                pos,
-                height,
-                mode,
-                art.borrow().as_ref(),
-                tint.get(),
-                start.elapsed().as_secs_f64(),
-            )
+        if let Some((mode, pos, opacity)) = at_draw.get() {
+            with_opacity(c, opacity, || {
+                paint(
+                    c,
+                    pos,
+                    height,
+                    mode,
+                    art.borrow().as_ref(),
+                    tint.get(),
+                    start.elapsed().as_secs_f64(),
+                );
+            });
         }
         glib::Propagation::Proceed
     });
@@ -185,7 +206,7 @@ pub fn surface(
         } else {
             count
                 .and_then(|n| placement(width, n, stride, padding, minimum))
-                .map(|p| (mode, p))
+                .map(|p| (mode, p, 1. - alpha))
         };
         let previous = state.replace(next);
         if next.is_none() && previous.is_some() {
@@ -248,6 +269,30 @@ mod tests {
     }
 
     #[test]
+    fn compact_player_crossfades_through_intermediate_notch_frames() {
+        let sample = |progress: f64| {
+            let mut surface = ImageSurface::create(Format::ARgb32, 4, 4).unwrap();
+            let c = Context::new(&surface).unwrap();
+            with_opacity(&c, 1. - progress, || {
+                // Paint twice to catch fading each element separately.
+                c.set_source_rgb(1., 1., 1.);
+                c.paint().unwrap();
+                c.paint().unwrap();
+            });
+            drop(c);
+            let data = surface.data().unwrap();
+            u32::from_ne_bytes(data[0..4].try_into().unwrap()) >> 24
+        };
+        let frames = [0., 0.18, 0.36, 0.54, 0.72, 0.90, 1.];
+        let opacity = frames.map(sample);
+        assert_eq!(opacity[0], 255);
+        assert_eq!(opacity[6], 0);
+        assert!(opacity.windows(2).all(|pair| pair[0] > pair[1]));
+        assert_eq!(Mode::new(true, 0.45, false), Mode::Animated);
+        assert_eq!(Mode::new(true, 0.45, true), Mode::Still);
+    }
+
+    #[test]
     fn cairo_frames_leave_center_clear_with_or_without_art() {
         let art = Pixbuf::new(gtk::gdk_pixbuf::Colorspace::Rgb, false, 8, 48, 24).unwrap();
         art.fill(0x23be45ff);
@@ -290,6 +335,6 @@ mod tests {
         assert!(frame(Mode::new(false, 0., false), 0., Some(&art))
             .iter()
             .all(|&v| v == 0));
-        assert_eq!(Mode::new(true, 0.45, false), Mode::Hidden);
+        assert_eq!(Mode::new(true, 1., false), Mode::Hidden);
     }
 }
